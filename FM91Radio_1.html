@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FM91Radio</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=Inter:wght@300;400;500&family=Noto+Serif+TC:wght@400;700&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0;}
+  :root{
+    --bg:#0D1117;--surface:#161B22;--surface2:#1C2128;
+    --text:#F0F6FC;--muted:#8B949E;--gold:#D4A843;
+    --gold-dim:rgba(212,168,67,0.12);--border:rgba(240,246,252,0.08);
+    --border-gold:rgba(212,168,67,0.3);--coral:#E8614A;
+  }
+  body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;min-height:100vh;overflow-x:hidden;}
+  .app{max-width:420px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;}
+  .header{padding:24px 24px 12px;display:flex;align-items:baseline;gap:10px;}
+  .logo{font-family:'Playfair Display',serif;font-style:italic;font-size:22px;color:var(--gold);letter-spacing:-0.5px;}
+  .freq{font-size:11px;color:var(--muted);letter-spacing:0.3px;}
+
+  .screen{display:none;flex:1;flex-direction:column;}
+  .screen.active{display:flex;}
+
+  /* on air */
+  .radio-screen{padding:20px 24px;gap:18px;}
+  .now-playing{background:var(--surface);border:0.5px solid var(--border);border-radius:16px;padding:22px;text-align:center;}
+  .album-art{width:130px;height:130px;border-radius:12px;margin:0 auto 14px;background:var(--surface2);display:flex;align-items:center;justify-content:center;overflow:hidden;}
+  .vinyl{width:90px;height:90px;border-radius:50%;background:conic-gradient(#1a1a1a 0deg,#2a2a2a 30deg,#1a1a1a 60deg,#2a2a2a 90deg,#1a1a1a 120deg,#2a2a2a 150deg,#1a1a1a 180deg,#2a2a2a 210deg,#1a1a1a 240deg,#2a2a2a 270deg,#1a1a1a 300deg,#2a2a2a 330deg);position:relative;animation:spin 4s linear infinite;animation-play-state:paused;}
+  .vinyl.playing{animation-play-state:running;}
+  .vinyl::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;background:var(--gold);}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .track-name{font-family:'Noto Serif TC',serif;font-size:15px;margin-bottom:3px;}
+  .track-artist{font-size:12px;color:var(--muted);margin-bottom:12px;}
+  .waveform{display:flex;align-items:center;justify-content:center;gap:3px;height:24px;margin-bottom:12px;}
+  .bar{width:3px;background:var(--gold);border-radius:2px;opacity:0.6;animation:wave 1.2s ease-in-out infinite;}
+  .bar:nth-child(1){animation-delay:0s;height:7px;}.bar:nth-child(2){animation-delay:.1s;height:14px;}.bar:nth-child(3){animation-delay:.2s;height:22px;}.bar:nth-child(4){animation-delay:.3s;height:16px;}.bar:nth-child(5){animation-delay:.4s;height:9px;}.bar:nth-child(6){animation-delay:.5s;height:18px;}.bar:nth-child(7){animation-delay:.6s;height:13px;}.bar:nth-child(8){animation-delay:.7s;height:7px;}.bar:nth-child(9){animation-delay:.8s;height:17px;}.bar:nth-child(10){animation-delay:.9s;height:11px;}
+  .waveform.paused .bar{animation-play-state:paused;}
+  @keyframes wave{0%,100%{transform:scaleY(0.4);opacity:0.3;}50%{transform:scaleY(1);opacity:0.8;}}
+  .controls{display:flex;align-items:center;justify-content:center;gap:16px;}
+  .ctrl-btn{background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;padding:8px;border-radius:50%;transition:color 0.2s;font-family:inherit;}
+  .ctrl-btn:hover{color:var(--text);}
+  .ctrl-btn.play-btn{width:46px;height:46px;background:var(--gold);color:var(--bg);font-size:16px;display:flex;align-items:center;justify-content:center;border-radius:50%;}
+  .ctrl-btn.play-btn:hover{background:#e5b94e;color:var(--bg);}
+  .star-icon-btn{background:none;border:none;cursor:pointer;padding:6px;color:var(--muted);font-size:22px;transition:color 0.2s,transform 0.15s;line-height:1;font-family:inherit;}
+  .star-icon-btn:hover{color:var(--gold);}
+  .star-icon-btn.starred{color:var(--gold);}
+  @keyframes starPop{0%{transform:scale(1);}50%{transform:scale(1.4);}100%{transform:scale(1);}}
+  .controls-row{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:8px;}
+  .channels{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .channel-card{background:var(--surface);border:0.5px solid var(--border);border-radius:12px;padding:13px;cursor:pointer;transition:border-color 0.2s,background 0.2s;}
+  .channel-card.active{border-color:var(--gold);background:var(--gold-dim);}
+  .channel-icon{font-size:18px;margin-bottom:5px;}
+  .channel-name{font-size:12px;font-weight:500;margin-bottom:2px;letter-spacing:0.3px;}
+  .channel-desc{font-size:10px;color:var(--muted);}
+  .channel-freq{font-size:9px;color:var(--gold);margin-top:3px;letter-spacing:0.5px;}
+
+  /* 接歌 */
+  .resonate-screen{padding:20px 24px;gap:16px;}
+  .resonate-prompt{text-align:center;padding:4px 0;}
+  .resonate-prompt h2{font-family:'Playfair Display',serif;font-style:italic;font-size:19px;color:var(--text);margin-bottom:5px;}
+  .resonate-prompt p{font-size:12px;color:var(--muted);}
+  .lyric-input-wrap{position:relative;}
+  .lyric-quote{position:absolute;top:13px;left:14px;font-family:'Noto Serif TC',serif;font-size:17px;color:var(--gold);pointer-events:none;z-index:1;}
+  .lyric-quote-end{position:absolute;bottom:13px;right:14px;font-family:'Noto Serif TC',serif;font-size:17px;color:var(--gold);pointer-events:none;z-index:1;}
+  .lyric-input{width:100%;background:var(--surface);border:0.5px solid var(--border-gold);border-radius:12px;color:var(--text);font-family:'Noto Serif TC',serif;font-size:15px;padding:14px 32px;resize:none;min-height:82px;line-height:1.7;outline:none;transition:border-color 0.2s;}
+  .lyric-input:focus{border-color:var(--gold);}
+  .lyric-input::placeholder{color:rgba(139,148,158,0.45);font-style:italic;font-family:'Noto Serif TC',serif;}
+  .submit-btn{width:100%;background:var(--gold);color:var(--bg);border:none;border-radius:10px;padding:13px;font-size:13px;font-weight:500;cursor:pointer;font-family:'Inter',sans-serif;transition:background 0.2s,opacity 0.2s;display:flex;align-items:center;justify-content:center;gap:7px;}
+  .submit-btn:hover{background:#e5b94e;}
+  .submit-btn:disabled{opacity:0.4;cursor:not-allowed;}
+  .results-area{gap:12px;display:flex;flex-direction:column;overflow-y:auto;flex:1;}
+  .result-label{font-size:11px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;}
+  .lyric-card{background:var(--surface);border:0.5px solid var(--border);border-radius:14px;overflow:hidden;transition:border-color 0.2s;animation:cardIn 0.4s ease both;}
+  .lyric-card:hover{border-color:rgba(212,168,67,0.35);}
+  @keyframes cardIn{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
+  .card-image{width:100%;height:120px;background:var(--surface2);display:flex;align-items:center;justify-content:center;position:relative;}
+  .card-image-text{font-size:10px;color:var(--muted);letter-spacing:1px;margin-top:6px;}
+  .mv-frame-indicator{position:absolute;bottom:6px;right:8px;font-size:10px;color:var(--gold);background:rgba(0,0,0,0.6);padding:2px 6px;border-radius:4px;}
+  .card-body{padding:12px 14px;}
+  .card-lyric{font-family:'Noto Serif TC',serif;font-size:14px;line-height:1.7;color:var(--gold);margin-bottom:8px;}
+  .card-lyric-context{font-family:'Noto Serif TC',serif;font-size:11px;color:rgba(240,246,252,0.35);line-height:1.7;margin-bottom:6px;}
+  .card-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .card-song{font-size:11px;color:var(--muted);flex:1;min-width:0;}
+  .card-song strong{color:var(--text);font-weight:500;}
+  .lang-badge{font-size:9px;padding:1px 5px;border-radius:3px;background:rgba(212,168,67,0.1);color:var(--gold);margin-left:5px;}
+  .card-star-btn{background:none;border:none;cursor:pointer;padding:4px 6px;color:var(--muted);font-size:18px;transition:color 0.15s;line-height:1;font-family:inherit;}
+  .card-star-btn:hover{color:var(--gold);}
+  .card-star-btn.starred{color:var(--gold);}
+  .loading-state{text-align:center;padding:28px;display:none;flex-direction:column;align-items:center;gap:12px;}
+  .loading-state.show{display:flex;}
+  .loading-dots{display:flex;gap:6px;}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--gold);animation:pulse 1.2s ease-in-out infinite;}
+  .dot:nth-child(2){animation-delay:.2s;}.dot:nth-child(3){animation-delay:.4s;}
+  @keyframes pulse{0%,100%{opacity:0.2;transform:scale(0.8);}50%{opacity:1;transform:scale(1.1);}}
+  .loading-text{font-size:12px;color:var(--muted);font-style:italic;}
+  .error-msg{background:rgba(232,97,74,0.1);border:0.5px solid rgba(232,97,74,0.3);border-radius:10px;padding:11px 14px;font-size:12px;color:#E8614A;display:none;}
+  .error-msg.show{display:block;}
+
+  /* 91 DJ */
+  .dj-screen{padding:20px 24px;gap:14px;}
+  .dj-title{font-family:'Playfair Display',serif;font-style:italic;font-size:18px;color:var(--gold);}
+  .dj-big-tabs{display:flex;gap:8px;}
+  .dj-big-tab{flex:1;padding:8px 0;text-align:center;font-size:12px;border:0.5px solid var(--border);border-radius:8px;cursor:pointer;color:var(--muted);transition:all 0.2s;}
+  .dj-big-tab.active{border-color:var(--gold);color:var(--gold);background:var(--gold-dim);}
+  .dj-sub-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;}
+  .dj-sub-tabs::-webkit-scrollbar{display:none;}
+  .dj-sub-tab{flex-shrink:0;padding:5px 12px;font-size:10px;border:0.5px solid var(--border);border-radius:20px;cursor:pointer;color:var(--muted);transition:all 0.2s;white-space:nowrap;}
+  .dj-sub-tab.active{border-color:var(--gold);color:var(--gold);background:var(--gold-dim);}
+  .dj-content{flex:1;overflow-y:auto;}
+  .fav-item{background:var(--surface);border:0.5px solid var(--border);border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:12px;animation:cardIn 0.3s ease both;margin-bottom:8px;}
+  .fav-star{color:var(--gold);font-size:16px;flex-shrink:0;}
+  .fav-info{flex:1;min-width:0;}
+  .fav-track{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .fav-artist{font-size:11px;color:var(--muted);margin-top:2px;}
+  .fav-channel{font-size:9px;color:var(--gold);margin-top:3px;letter-spacing:0.5px;}
+  .fav-lyric{font-family:'Noto Serif TC',serif;font-size:12px;color:rgba(212,168,67,0.7);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .fav-remove{background:none;border:none;color:rgba(139,148,158,0.3);font-size:14px;cursor:pointer;padding:4px;flex-shrink:0;transition:color 0.2s;font-family:inherit;}
+  .fav-remove:hover{color:var(--coral);}
+  .empty-dj{text-align:center;padding:36px 0;color:var(--muted);font-size:13px;line-height:1.9;}
+
+  /* mini player */
+  .mini-player{background:var(--surface);border-top:0.5px solid var(--border-gold);padding:9px 18px;display:none;align-items:center;gap:10px;}
+  .mini-info{flex:1;min-width:0;}
+  .mini-track{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .mini-artist{font-size:10px;color:var(--muted);}
+  .mini-controls{display:flex;align-items:center;gap:4px;}
+  .mini-btn{background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer;padding:4px;transition:color 0.2s;font-family:inherit;}
+  .mini-btn:hover{color:var(--gold);}
+  .mini-star-btn{background:none;border:none;cursor:pointer;padding:4px;color:var(--muted);font-size:18px;transition:color 0.15s;font-family:inherit;}
+  .mini-star-btn:hover{color:var(--gold);}
+  .mini-star-btn.starred{color:var(--gold);}
+  .bottom-nav{position:sticky;bottom:0;background:rgba(13,17,23,0.96);border-top:0.5px solid var(--border);display:flex;padding:7px 0 10px;backdrop-filter:blur(8px);}
+  .nav-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;padding:5px 0;color:var(--muted);font-size:10px;transition:color 0.2s;letter-spacing:0.3px;}
+  .nav-item.active{color:var(--gold);}
+  .nav-icon{font-size:19px;}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <span class="logo">FM91Radio</span>
+    <span class="freq">如果我是91DJ 你會愛我嗎？</span>
+  </div>
+  <!-- on air -->
+  <div class="screen radio-screen active" id="screen-radio">
+    <div class="now-playing">
+      <div class="album-art"><div class="vinyl playing" id="vinyl"></div></div>
+      <div class="track-name" id="track-name">Comptine d'un autre été</div>
+      <div class="track-artist" id="track-artist">Yann Tiersen · FM91.0B12</div>
+      <div class="waveform" id="waveform">
+        <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+        <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+      </div>
+      <div class="controls">
+        <button class="ctrl-btn" onclick="prevTrack()"><i class="ti ti-player-skip-back"></i></button>
+        <button class="ctrl-btn play-btn" onclick="togglePlay()"><i class="ti ti-player-pause" id="play-icon"></i></button>
+        <button class="ctrl-btn" onclick="nextTrack()"><i class="ti ti-player-skip-forward"></i></button>
+      </div>
+      <div class="controls-row">
+        <button class="star-icon-btn" id="radio-star-btn" onclick="starCurrentRadioTrack()">
+          <i class="ti ti-star" id="radio-star-icon"></i>
+        </button>
+      </div>
+    </div>
+    <div class="channels">
+      <div class="channel-card active" onclick="switchChannel(this,'FM91.0B12')">
+        <div class="channel-icon"><i class="ti ti-brain"></i></div>
+        <div class="channel-name">FM91.0B12</div>
+        <div class="channel-desc">台/華語・節奏強烈</div>
+        <div class="channel-freq">專注</div>
+      </div>
+      <div class="channel-card" onclick="switchChannel(this,'FM91.333')">
+        <div class="channel-icon"><i class="ti ti-coffee"></i></div>
+        <div class="channel-name">FM91.333</div>
+        <div class="channel-desc">獨立樂團・不限語言</div>
+        <div class="channel-freq">放鬆</div>
+      </div>
+      <div class="channel-card" onclick="switchChannel(this,'FM91.=3')">
+        <div class="channel-icon"><i class="ti ti-train"></i></div>
+        <div class="channel-name">FM91.=3</div>
+        <div class="channel-desc">經典台/華/英・KTV</div>
+        <div class="channel-freq">通勤</div>
+      </div>
+      <div class="channel-card" onclick="switchChannel(this,'FM91.6^^')">
+        <div class="channel-icon"><i class="ti ti-compass"></i></div>
+        <div class="channel-name">FM91.6^^</div>
+        <div class="channel-desc">獨立・學習口味</div>
+        <div class="channel-freq">新知</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 接歌 -->
+  <div class="screen resonate-screen" id="screen-resonate">
+    <div class="resonate-prompt">
+      <h2>Move like 接歌</h2>
+      <p>說一句話，讓音樂接住你</p>
+    </div>
+    <div class="lyric-input-wrap">
+      <span class="lyric-quote">「</span>
+      <textarea class="lyric-input" id="lyric-input" placeholder="輸入你現在最想說的一句話..." rows="3" maxlength="80"></textarea>
+      <span class="lyric-quote-end">」</span>
+    </div>
+    <button class="submit-btn" id="submit-btn" onclick="findLyrics()">
+      <i class="ti ti-music-search"></i> 讓音樂回應
+    </button>
+    <div class="error-msg" id="error-msg">連線失敗，請稍後再試</div>
+    <div class="loading-state" id="loading-state">
+      <div class="loading-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+      <div class="loading-text" id="loading-text">正在聆聽你的語言...</div>
+    </div>
+    <div class="results-area" id="results-area"></div>
+  </div>
+
+  <!-- 91 DJ -->
+  <div class="screen dj-screen" id="screen-dj">
+    <div class="dj-title">91 DJ</div>
+    <div class="dj-big-tabs">
+      <div class="dj-big-tab active" id="dj-big-radio" onclick="switchDJBig('radio')"><i class="ti ti-broadcast"></i> 電台收藏</div>
+      <div class="dj-big-tab" id="dj-big-resonate" onclick="switchDJBig('resonate')"><i class="ti ti-music"></i> 接歌收藏</div>
+    </div>
+    <div class="dj-sub-tabs" id="dj-sub-tabs">
+      <div class="dj-sub-tab active" onclick="switchDJSub('all')" id="sub-all">全部</div>
+      <div class="dj-sub-tab" onclick="switchDJSub('FM91.0B12')" id="sub-FM91.0B12">FM91.0B12</div>
+      <div class="dj-sub-tab" onclick="switchDJSub('FM91.333')" id="sub-FM91.333">FM91.333</div>
+      <div class="dj-sub-tab" onclick="switchDJSub('FM91.=3')" id="sub-FM91.=3">FM91.=3</div>
+      <div class="dj-sub-tab" onclick="switchDJSub('FM91.6^^')" id="sub-FM91.6^^">FM91.6^^</div>
+    </div>
+    <div class="dj-content" id="dj-content"></div>
+  </div>
+
+  <div class="mini-player" id="mini-player">
+    <div class="mini-info">
+      <div class="mini-track" id="mini-track">Comptine d'un autre été</div>
+      <div class="mini-artist" id="mini-artist">Yann Tiersen</div>
+    </div>
+    <div class="mini-controls">
+      <button class="mini-star-btn" id="mini-star-btn" onclick="starCurrentRadioTrack()"><i class="ti ti-star" id="mini-star-icon"></i></button>
+      <button class="mini-btn" onclick="togglePlay()"><i class="ti ti-player-pause" id="mini-icon"></i></button>
+      <button class="mini-btn" onclick="nextTrack()"><i class="ti ti-player-skip-forward"></i></button>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <div class="nav-item" id="nav-resonate" onclick="switchTab('resonate')"><i class="ti ti-music nav-icon"></i>接歌</div>
+    <div class="nav-item active" id="nav-radio" onclick="switchTab('radio')"><i class="ti ti-broadcast nav-icon"></i>on air</div>
+    <div class="nav-item" id="nav-dj" onclick="switchTab('dj')"><i class="ti ti-star nav-icon"></i>91 DJ</div>
+  </nav>
+</div>
+
+<script>
+// ── 狀態變數 ──────────────────────────────────────
+let isPlaying = true;
+let currentTab = 'radio';
+let djBigTab = 'radio';
+let djSubTab = 'all';
+let currentChannel = 'FM91.0B12';
+let trackIndex = 0;
+let radioStarred = false;
+let radioFavs = [];
+let resonateFavs = [];
+
+// ── 頻道曲目資料 ──────────────────────────────────
+const channelTracks = {
+  'FM91.0B12': [
+    { t: "Comptine d'un autre été", a: 'Yann Tiersen' },
+    { t: '告白氣球', a: '周杰倫' },
+    { t: '派對動物', a: '五月天' },
+    { t: 'Lose Yourself', a: 'Eminem' }
+  ],
+  'FM91.333': [
+    { t: '泡沫', a: '陳奕迅' },
+    { t: '皮囊', a: '盧廣仲' },
+    { t: '那些你很冒險的夢', a: '林宥嘉' },
+    { t: 'Holocene', a: 'Bon Iver' }
+  ],
+  'FM91.=3': [
+    { t: '月亮代表我的心', a: '鄧麗君' },
+    { t: '戀曲1990', a: '羅大佑' },
+    { t: 'Hotel California', a: 'Eagles' },
+    { t: '光陰的故事', a: '羅大佑' }
+  ],
+  'FM91.6^^': [
+    { t: '後來', a: '劉若英' },
+    { t: 'Naomi', a: 'Mitski' },
+    { t: '怎麼了', a: '五月天' },
+    { t: 'Bloom', a: 'The Paper Kites' }
+  ]
+};
+
+const placeholders = [
+  '輸入你現在最想說的一句話...',
+  '此刻心裡浮現的那個詞...',
+  '說吧，音樂在聽...',
+  '用一句話描述你的此刻...'
+];
+let phIdx = 0;
+
+// ── Tab 切換 ──────────────────────────────────────
+function switchTab(tab) {
+  ['radio', 'resonate', 'dj'].forEach(t => {
+    document.getElementById('screen-' + t).classList.remove('active');
+    document.getElementById('nav-' + t).classList.remove('active');
+    });
+  document.getElementById('screen-' + tab).classList.add('active');
+  document.getElementById('nav-' + tab).classList.add('active');
+  currentTab = tab;
+  document.getElementById('mini-player').style.display = (tab !== 'radio') ? 'flex' : 'none';
+  if (tab === 'dj') renderDJ();
+}
+
+// ── 播放控制 ──────────────────────────────────────
+function togglePlay() {
+  isPlaying = !isPlaying;
+  const pi = document.getElementById('play-icon');
+  const mi = document.getElementById('mini-icon');
+  const v = document.getElementById('vinyl');
+  const wf = document.getElementById('waveform');
+  if (isPlaying) {
+    pi.className = 'ti ti-player-pause';
+    mi.className = 'ti ti-player-pause';
+    v.classList.add('playing');
+    wf.classList.remove('paused');
+  } else {
+    pi.className = 'ti ti-player-play';
+    mi.className = 'ti ti-player-play';
+    v.classList.remove('playing');
+    wf.classList.add('paused');
+  }
+}
+
+function nextTrack() {
+  const tracks = channelTracks[currentChannel];
+  trackIndex = (trackIndex + 1) % tracks.length;
+  updateTrackDisplay();
+}
+
+function prevTrack() {
+  const tracks = channelTracks[currentChannel];
+  trackIndex = (trackIndex - 1 + tracks.length) % tracks.length;
+  updateTrackDisplay();
+}
+
+function updateTrackDisplay() {
+  radioStarred = false;
+  const tr = channelTracks[currentChannel][trackIndex];
+  document.getElementById('track-name').textContent = tr.t;
+  document.getElementById('track-artist').textContent = tr.a + ' · ' + currentChannel;
+  document.getElementById('mini-track').textContent = tr.t;
+  document.getElementById('mini-artist').textContent = tr.a;
+  const already = radioFavs.find(f => f.track === tr.t && f.artist === tr.a);
+  if (already) radioStarred = true;
+  updateStarUI();
+}
+
+function updateStarUI() {
+  const icon = document.getElementById('radio-star-icon');
+  const btn = document.getElementById('radio-star-btn');
+  const mIcon = document.getElementById('mini-star-icon');
+  const mBtn = document.getElementById('mini-star-btn');
+  if (radioStarred) {
+    icon.className = 'ti ti-star-filled';
+    btn.classList.add('starred');
+    if (mIcon) mIcon.className = 'ti ti-star-filled';
+    if (mBtn) mBtn.classList.add('starred');
+  } else {
+    icon.className = 'ti ti-star';
+    btn.classList.remove('starred');
+    if (mIcon) mIcon.className = 'ti ti-star';
+    if (mBtn) mBtn.classList.remove('starred');
+  }
+}
+
+function starCurrentRadioTrack() {
+  if (radioStarred) return;
+  radioStarred = true;
+  updateStarUI();
+  const tr = channelTracks[currentChannel][trackIndex];
+  radioFavs.unshift({ track: tr.t, artist: tr.a, channel: currentChannel, time: nowStr() });
+}
+
+function switchChannel(el, name) {
+  document.querySelectorAll('.channel-card').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  currentChannel = name;
+  trackIndex = 0;
+  updateTrackDisplay();
+  if (!isPlaying) togglePlay();
+}
+
+// ── 工具函式 ──────────────────────────────────────
+function nowStr() {
+  const n = new Date();
+  return n.toLocaleDateString('zh-TW', { month: '2-digit', day: '2-digit' }) + ' ' +
+    n.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
+}
+
+// ── 接歌 AI ───────────────────────────────────────
+async function findLyrics() {
+  const input = document.getElementById('lyric-input').value.trim();
+  if (!input) return;
+  const btn = document.getElementById('submit-btn');
+  const loading = document.getElementById('loading-state');
+  const results = document.getElementById('results-area');
+  const errMsg = document.getElementById('error-msg');
+  btn.disabled = true;
+  loading.classList.add('show');
+  results.innerHTML = '';
+  errMsg.classList.remove('show');
+  const ltexts = ['正在聆聽你的語言...', '翻閱歌詞資料庫...', '尋找能接住你的那句話...'];
+  let li = 0;
+  const lt = setInterval(() => {
+    li = (li + 1) % ltexts.length;
+    document.getElementById('loading-text').textContent = ltexts[li];
+  }, 1000);
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1000,
+        system: `你是 FM91Radio 的歌詞共鳴引擎。使用者輸入一句話，找出 3 首能「接住」這句話的歌曲與歌詞。語言：以華語（台灣）為主，可含粵語、英語、韓語。不要中國抖音歌曲。重視語意和情緒共鳴，不只是關鍵字比對。只回傳 JSON，不要任何說明文字或 markdown：{"matches":[{"lyric":"匹配歌詞句","context_before":"前一句或空字串","context_after":"後一句或空字串","song":"歌名","artist":"歌手","year":"年份","language":"華語/粵語/英語/韓語","mv_timestamp":"2:34","reason":"10字內說明"}]}`,
+        messages: [{ role: 'user', content: `使用者說：「${input}」` }]
+      })
+    });
+    const data = await res.json();
+    clearInterval(lt);
+    loading.classList.remove('show');
+    btn.disabled = false;
+    if (!data.content || !data.content[0]) throw new Error();
+    let raw = data.content[0].text.trim().replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(raw);
+    renderResults(parsed.matches, input);
+  } catch (e) {
+    clearInterval(lt);
+    loading.classList.remove('show');
+    btn.disabled = false;
+    errMsg.classList.add('show');
+  }
+}
+
+function renderResults(matches, inputText) {
+  const results = document.getElementById('results-area');
+  results.innerHTML = `<div class="result-label">找到 ${matches.length} 句回應</div>`;
+  const langColor = { '華語': '#D4A843', '粵語': '#8B5CF6', '英語': '#4A9EFF', '韓語': '#E8614A' };
+  matches.forEach((m, i) => {
+    const card = document.createElement('div');
+    card.className = 'lyric-card';
+    card.style.animationDelay = (i * 0.12) + 's';
+    const lc = langColor[m.language] || '#D4A843';
+    const uid = 'rc' + Date.now() + i;
+    card.innerHTML = `
+      <div class="card-image">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+          <i class="ti ti-photo" style="font-size:28px;color:rgba(139,148,158,0.25);"></i>
+          <div class="card-image-text">MV 截圖 · ${m.mv_timestamp || '—'}</div>
+        </div>
+        <div class="mv-frame-indicator">${m.mv_timestamp || '—'}</div>
+      </div>
+      <div class="card-body">
+        ${m.context_before ? `<div class="card-lyric-context">${m.context_before}</div>` : ''}
+        <div class="card-lyric">❝ ${m.lyric} ❞</div>
+        ${m.context_after ? `<div class="card-lyric-context">${m.context_after}</div>` : ''}
+        <div class="card-meta">
+          <div class="card-song">
+            <strong>${m.song}</strong> · ${m.artist}
+            <span class="lang-badge" style="color:${lc};">${m.language}</span>
+          </div>
+          <button class="card-star-btn" id="${uid}"
+            onclick="starResonateCard(this,'${inputText.replace(/'/g, "\\'")}','${m.lyric.replace(/'/g, "\\'")}','${m.song.replace(/'/g, "\\'")}','${m.artist.replace(/'/g, "\\'")}','${m.language}')">
+            <i class="ti ti-star"></i>
+          </button>
+        </div>
+        <div style="font-size:10px;color:rgba(139,148,158,0.4);margin-top:5px;">${m.reason}</div>
+      </div>`;
+    results.appendChild(card);
+  });
+}
+
+function starResonateCard(btn, inputText, lyric, song, artist, lang) {
+  btn.classList.add('starred');
+  btn.innerHTML = '<i class="ti ti-star-filled"></i>';
+  btn.disabled = true;
+  resonateFavs.unshift({ input: inputText, lyric, song, artist, language: lang, time: nowStr() });
+}
+
+// ── 91 DJ ─────────────────────────────────────────
+function switchDJBig(tab) {
+  djBigTab = tab;
+  document.getElementById('dj-big-radio').classList.toggle('active', tab === 'radio');
+  document.getElementById('dj-big-resonate').classList.toggle('active', tab === 'resonate');
+  document.getElementById('dj-sub-tabs').style.display = (tab === 'radio') ? 'flex' : 'none';
+  djSubTab = 'all';
+  document.querySelectorAll('.dj-sub-tab').forEach(t => t.classList.remove('active'));
+  const a = document.getElementById('sub-all');
+  if (a) a.classList.add('active');
+  renderDJ();
+}
+
+function switchDJSub(sub) {
+  djSubTab = sub;
+  document.querySelectorAll('.dj-sub-tab').forEach(t => t.classList.remove('active'));
+  const el = document.getElementById('sub-' + sub);
+  if (el) el.classList.add('active');
+  renderDJ();
+}
+
+function renderDJ() {
+  const content = document.getElementById('dj-content');
+  if (djBigTab === 'radio') {
+    const filtered = djSubTab === 'all' ? radioFavs : radioFavs.filter(f => f.channel === djSubTab);
+    if (filtered.length === 0) {
+      content.innerHTML = `<div class="empty-dj"><i class="ti ti-star" style="font-size:28px;display:block;margin-bottom:10px;opacity:0.3;"></i>${djSubTab === 'all' ? '還沒有電台收藏<br>在 on air 按 ★ 即可' : '這個頻道還沒有收藏'}</div>`;
+      return;
+    }
+    content.innerHTML = '';
+    filtered.forEach((f, i) => {
+      const item = document.createElement('div');
+      item.className = 'fav-item';
+      item.style.animationDelay = (i * 0.06) + 's';
+      item.innerHTML = `
+        <div class="fav-star"><i class="ti ti-star-filled"></i></div>
+        <div class="fav-info">
+          <div class="fav-track">${f.track}</div>
+          <div class="fav-artist">${f.artist}</div>
+          <div class="fav-channel">${f.channel}</div>
+        </div>
+        <button class="fav-remove" onclick="removeRadioFav(${radioFavs.indexOf(f)})"><i class="ti ti-x"></i></button>`;
+      content.appendChild(item);
+    });
+  } else {
+    if (resonateFavs.length === 0) {
+      content.innerHTML = `<div class="empty-dj"><i class="ti ti-music" style="font-size:28px;display:block;margin-bottom:10px;opacity:0.3;"></i>還沒有接歌收藏<br>去接歌說一句話試試</div>`;
+      return;
+    }
+    content.innerHTML = '';
+    resonateFavs.forEach((f, i) => {
+      const item = document.createElement('div');
+      item.className = 'fav-item';
+      item.style.animationDelay = (i * 0.06) + 's';
+      item.innerHTML = `
+        <div class="fav-star"><i class="ti ti-star-filled"></i></div>
+        <div class="fav-info">
+          <div class="fav-lyric">❝ ${f.lyric} ❞</div>
+          <div class="fav-track">${f.song}</div>
+          <div class="fav-artist">${f.artist} <span class="lang-badge">${f.language}</span></div>
+          <div style="font-size:10px;color:rgba(139,148,158,0.35);margin-top:2px;">你說：「${f.input}」· ${f.time}</div>
+        </div>
+        <button class="fav-remove" onclick="removeResonateFav(${resonateFavs.indexOf(f)})"><i class="ti ti-x"></i></button>`;
+      content.appendChild(item);
+    });
+  }
+}
+
+function removeRadioFav(idx) { radioFavs.splice(idx, 1); renderDJ(); }
+function removeResonateFav(idx) { resonateFavs.splice(idx, 1); renderDJ(); }
+
+// ── placeholder 輪換 ──────────────────────────────
+setInterval(() => {
+  phIdx = (phIdx + 1) % placeholders.length;
+  const inp = document.getElementById('lyric-input');
+  if (!inp.value) inp.placeholder = placeholders[phIdx];
+}, 3000);
+</script>
+</body>
+</html>
